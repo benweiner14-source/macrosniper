@@ -33,15 +33,9 @@ dependencies.
 Set **Network → Full** and add the four `GMAIL_*` env vars above. These are the
 same credentials used by other projects (not repo-specific).
 
-### GitHub Actions
-
-The workflow (`.github/workflows/daily-digest.yml`) runs at 7 AM ET on weekdays.
-Add the env vars above as repository secrets, plus `RECIPIENT_EMAIL`.
-
-## Local usage
+## Usage
 
 ```bash
 npm install
-# set GMAIL_* env vars
 npx tsx src/index.ts
 ```
