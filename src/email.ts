@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import type { ScanResult } from "./signals.js";
 import type { FedNowcast, SignalRow, Indicator } from "./types.js";
@@ -177,6 +178,13 @@ export function buildEmailHtml(result: ScanResult): string {
       </p>
     </div>
 
+    <!-- Warnings -->
+    ${result.dataWarnings.length > 0 ? `
+    <div style="background: #2e1a1a; border: 1px solid #ef444430; border-radius: 8px; padding: 16px 20px; margin-bottom: 32px;">
+      <p style="margin: 0 0 4px 0; color: #ef4444; font-size: 14px; font-weight: 600;">Data fetch warnings</p>
+      ${result.dataWarnings.map((w) => `<p style="margin: 2px 0; color: #f87171; font-size: 13px;">${w}</p>`).join("")}
+    </div>` : ""}
+
     <!-- Nowcasts -->
     ${buildNowcastSection(result.nowcasts)}
 
@@ -242,6 +250,12 @@ export function buildSubject(result: ScanResult): string {
 }
 
 export async function sendDigestEmail(result: ScanResult): Promise<void> {
+  const required = ["GMAIL_SEND_AS", "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN"] as const;
+  const missing = required.filter((v) => !process.env[v]);
+  if (missing.length > 0) {
+    throw new Error(`Missing env vars: ${missing.join(", ")}`);
+  }
+
   const recipient = process.env.RECIPIENT_EMAIL || "benweiner14@gmail.com";
 
   const html = buildEmailHtml(result);
@@ -251,23 +265,23 @@ export async function sendDigestEmail(result: ScanResult): Promise<void> {
   const bodyFile = join(dir, "body.html");
 
   try {
-    writeFileSync(bodyFile, html);
+    writeFileSync(bodyFile, html, "utf-8");
 
-    const scriptPath = join(
-      import.meta.dirname ?? process.cwd(),
-      "..",
-      "scripts",
-      "send_email.py",
-    );
+    const thisDir = dirname(fileURLToPath(import.meta.url));
+    const scriptPath = join(thisDir, "..", "scripts", "send_email.py");
 
     const stdout = execFileSync(
       "python3",
       [scriptPath, "--to", recipient, "--subject", subject, "--body-file", bodyFile],
-      { encoding: "utf-8", timeout: 30_000 },
+      { encoding: "utf-8", timeout: 30_000, stdio: ["ignore", "pipe", "pipe"] },
     );
 
     console.log(`[Sniper] Digest email sent to ${recipient}`);
     console.log(`[Sniper] Gmail API response: ${stdout.trim()}`);
+  } catch (err: unknown) {
+    const spawnErr = err as { stderr?: string; message?: string };
+    const detail = spawnErr.stderr?.trim() || spawnErr.message || "unknown error";
+    throw new Error(`Email send failed: ${detail}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

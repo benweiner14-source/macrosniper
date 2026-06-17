@@ -45,7 +45,7 @@ def get_access_token(client_id: str, client_secret: str, refresh_token: str) -> 
     )
 
     try:
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:
             body = json.loads(resp.read())
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode(errors="replace")
@@ -73,7 +73,7 @@ def send_message(access_token: str, raw_b64: str) -> dict:
     )
 
     try:
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:
             return json.loads(resp.read())
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode(errors="replace")
@@ -101,10 +101,10 @@ def main() -> None:
     refresh_token = os.environ["GMAIL_REFRESH_TOKEN"]
 
     if args.body_file:
-        with open(args.body_file, "r") as f:
+        with open(args.body_file, "r", encoding="utf-8") as f:
             body = f.read()
     else:
-        body = sys.stdin.read()
+        body = sys.stdin.buffer.read().decode("utf-8")
 
     if not body.strip():
         print("ERROR: empty body", file=sys.stderr)

@@ -93,7 +93,7 @@ export async function fetchCurrentFfrFromFred(): Promise<FfrData> {
       const n = parseFloat(val);
       if (!isNaN(n)) return { date, value: n };
     }
-    return { date: "N/A", value: 3.625 };
+    throw new Error("FRED CSV contained no parseable rate values");
   };
 
   const [low, high] = await Promise.all([

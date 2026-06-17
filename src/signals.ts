@@ -181,18 +181,23 @@ export interface ScanResult {
     eventUrl: string;
     signal: SignalRow;
   }>;
+  dataWarnings: string[];
   fetchedAt: string;
 }
 
 export async function runScan(): Promise<ScanResult> {
+  const dataWarnings: string[] = [];
+
   console.log("[Sniper] Fetching Fed nowcasts and FFR data...");
   const [nowcasts, ffrData] = await Promise.all([
     fetchFedNowcasts().catch((err) => {
       console.error("[Sniper] Cleveland Fed fetch failed:", err);
+      dataWarnings.push("Cleveland Fed nowcasts unavailable — CPI/PCE signals may be missing");
       return [] as FedNowcast[];
     }),
     fetchCurrentFfrFromFred().catch((err) => {
       console.error("[Sniper] FFR fetch failed:", err);
+      dataWarnings.push("FRED FFR data unavailable — FFR signals will be missing");
       return null;
     }),
   ]);
@@ -241,6 +246,7 @@ export async function runScan(): Promise<ScanResult> {
     pceMarkets,
     ffrMarkets,
     highConvictionSignals,
+    dataWarnings,
     fetchedAt: new Date().toISOString(),
   };
 }

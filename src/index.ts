@@ -20,6 +20,11 @@ async function main() {
       `  HIGH conviction signals: ${result.highConvictionSignals.length}`,
     );
 
+    if (result.dataWarnings.length > 0) {
+      console.warn("[Sniper] WARNINGS:");
+      for (const w of result.dataWarnings) console.warn(`  ${w}`);
+    }
+
     if (result.highConvictionSignals.length > 0) {
       console.log("\n  HIGH signals:");
       for (const s of result.highConvictionSignals) {
