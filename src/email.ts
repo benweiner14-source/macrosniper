@@ -1,4 +1,7 @@
-import nodemailer from "nodemailer";
+import { execFileSync } from "node:child_process";
+import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import type { ScanResult } from "./signals.js";
 import type { FedNowcast, SignalRow, Indicator } from "./types.js";
 
@@ -239,35 +242,33 @@ export function buildSubject(result: ScanResult): string {
 }
 
 export async function sendDigestEmail(result: ScanResult): Promise<void> {
-  const smtpUser = process.env.SMTP_USER;
-  const smtpPass = process.env.SMTP_PASS;
   const recipient = process.env.RECIPIENT_EMAIL || "benweiner14@gmail.com";
-
-  if (!smtpUser || !smtpPass) {
-    throw new Error(
-      "SMTP_USER and SMTP_PASS environment variables are required",
-    );
-  }
-
-  const transporter = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
-    auth: {
-      user: smtpUser,
-      pass: smtpPass,
-    },
-  });
 
   const html = buildEmailHtml(result);
   const subject = buildSubject(result);
 
-  await transporter.sendMail({
-    from: `"Macro Sniper" <${smtpUser}>`,
-    to: recipient,
-    subject,
-    html,
-  });
+  const dir = mkdtempSync(join(tmpdir(), "macrosniper-"));
+  const bodyFile = join(dir, "body.html");
 
-  console.log(`[Sniper] Digest email sent to ${recipient}`);
+  try {
+    writeFileSync(bodyFile, html);
+
+    const scriptPath = join(
+      import.meta.dirname ?? process.cwd(),
+      "..",
+      "scripts",
+      "send_email.py",
+    );
+
+    const stdout = execFileSync(
+      "python3",
+      [scriptPath, "--to", recipient, "--subject", subject, "--body-file", bodyFile],
+      { encoding: "utf-8", timeout: 30_000 },
+    );
+
+    console.log(`[Sniper] Digest email sent to ${recipient}`);
+    console.log(`[Sniper] Gmail API response: ${stdout.trim()}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
