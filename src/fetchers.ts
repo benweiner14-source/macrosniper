@@ -1,6 +1,13 @@
 import * as cheerio from "cheerio";
+import { EnvHttpProxyAgent, setGlobalDispatcher } from "undici";
 import { MONTH_MAP, KALSHI_SERIES_SLUGS } from "./config.js";
 import type { FedNowcast, FfrData, MarketBucket } from "./types.js";
+
+// Node's built-in fetch ignores HTTP_PROXY/HTTPS_PROXY by default; opt in
+// explicitly so requests still work when run behind a corporate/agent proxy.
+if (process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy) {
+  setGlobalDispatcher(new EnvHttpProxyAgent());
+}
 
 const UA = "Mozilla/5.0 (compatible; MacroSniper/1.0)";
 
