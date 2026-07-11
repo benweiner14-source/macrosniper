@@ -169,14 +169,23 @@ export function buildEmailHtml(result: ScanResult): string {
     </div>
 
     <!-- Signal count banner -->
-    <div style="background: ${signalCount > 0 ? "#1a2e1a" : "#1a1a2e"}; border: 1px solid ${signalCount > 0 ? "#22c55e30" : "#2a2a3e"}; border-radius: 8px; padding: 16px 20px; margin-bottom: 32px;">
+    ${result.dataWarnings.length > 0
+      ? `<div style="background: #2e1a1a; border: 1px solid #ef444430; border-radius: 8px; padding: 16px 20px; margin-bottom: 32px;">
+      <p style="margin: 0; color: #ef4444; font-size: 16px; font-weight: 600;">
+        Degraded run — ${result.dataWarnings.length} data source${result.dataWarnings.length !== 1 ? "s" : ""} failed to load
+      </p>
+      <p style="margin: 4px 0 0 0; color: #f87171; font-size: 13px;">
+        "0 signals" below may reflect missing data, not an efficient market. See warnings.
+      </p>
+    </div>`
+      : `<div style="background: ${signalCount > 0 ? "#1a2e1a" : "#1a1a2e"}; border: 1px solid ${signalCount > 0 ? "#22c55e30" : "#2a2a3e"}; border-radius: 8px; padding: 16px 20px; margin-bottom: 32px;">
       <p style="margin: 0; color: ${signalCount > 0 ? "#22c55e" : "#8080a0"}; font-size: 16px; font-weight: 600;">
         ${signalCount > 0 ? `${signalCount} HIGH conviction signal${signalCount !== 1 ? "s" : ""} detected` : "No HIGH conviction signals today"}
       </p>
       <p style="margin: 4px 0 0 0; color: #8080a0; font-size: 13px;">
         ${allSignalsCount} total signals across all conviction levels (5K min volume filter)
       </p>
-    </div>
+    </div>`}
 
     <!-- Warnings -->
     ${result.dataWarnings.length > 0 ? `
@@ -238,6 +247,13 @@ export function buildSubject(result: ScanResult): string {
     day: "numeric",
     timeZone: "America/New_York",
   });
+
+  // A run that lost a data source produces the same "0 signals" as a genuinely
+  // quiet day. Flag it loudly in the subject so a silent outage can't hide as
+  // an efficient market.
+  if (result.dataWarnings.length > 0) {
+    return `⚠️ Macro Sniper ${dateStr} — DATA FETCH FAILED (${result.dataWarnings.length} source${result.dataWarnings.length !== 1 ? "s" : ""} down)`;
+  }
 
   if (count === 0) {
     return `Macro Sniper ${dateStr} — No HIGH signals`;
