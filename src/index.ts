@@ -1,5 +1,13 @@
+import { setGlobalDispatcher, EnvHttpProxyAgent } from "undici";
 import { runScan } from "./signals.js";
 import { sendDigestEmail } from "./email.js";
+
+// Node's built-in fetch does not honor HTTPS_PROXY unless a proxy-aware
+// dispatcher is installed. Without this, requests to some hosts (e.g. FRED)
+// bypass the proxy entirely and get reset instead of timing out cleanly.
+if (process.env.HTTPS_PROXY || process.env.HTTP_PROXY) {
+  setGlobalDispatcher(new EnvHttpProxyAgent());
+}
 
 async function main() {
   console.log("[Sniper] Starting daily digest...");
